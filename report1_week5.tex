@@ -777,7 +777,7 @@ public class ThreadPoolExample {
 
 \subsection*{Lab 4 - Part II}
 
-\noindent \textbf{(1): Example 1}
+\noindent \textbf{Part (1): Example 1}
 
 \begin{figure}[H]
     \centering
@@ -806,7 +806,7 @@ public class ThreadPoolExample {
 
 \newpage
 
-\noindent \textbf{(2): Example 2}
+\noindent \textbf{Part (2): Example 2}
 
 \begin{figure}[H]
     \centering
@@ -815,7 +815,7 @@ public class ThreadPoolExample {
     \label{fig:lab4_part2_4}
 \end{figure}
 
-\noindent \textbf{(3): Example 3}
+\noindent \textbf{Part (3): Example 3}
 
 \begin{figure}[H]
     \centering
@@ -851,16 +851,171 @@ While threads share the same address space, they lack memory isolation which mak
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.7\columnwidth]{report1_images/lock1.png}
-    \caption{...}
+    \caption{Lost update race condition caused by thread interleaving~\cite{cos40003_lecture5}.}
     \label{fig:lock1}
 \end{figure}
 
-\noindent As shown in Figure~\ref{fig:lock1}, when ...
+\noindent As shown in Figure~\ref{fig:lock1}, when two threads concurrently increment a shared variable starting at $50$, Thread 1 loads $50$ and increments register $R_1$ to $51$, but a context switch happens before it can can store the instruction. 
+Thread 2 then reads $50$ and increments it to $51$. 
+When Thread 1 resumes, it writes its stale register value ($51$) back to memory, overwriting Thread 2's update and producing an incorrect final value of $51$ instead of the expected $52$.
 
 \subsection{Key Concurrency Terms}
+
+\subsubsection*{Critical Section} 
+A piece of code that accesses a shared resource, usually a variable or data structure.  
+
+\hspace{5pt}
+
+\subsubsection*{Race Condition}
+Happens when multiple threads of execution enter the critical section at roughly the same time, which leads to an undesirable outcome. 
+For example, if there are two threads want to run \texttt{count++} concurrently, the final value of \texttt{count} may be less than the expected value due to lost updates.
+
+\hspace{5pt}
+
+\subsubsection*{Indeterminate}
+An \textbf{indeterminate program} consists of one or more race conditions, which means that the program's output is unpredictable and may vary from run to run. 
+For example, if two threads concurrently increment a shared variable starting at $50$, the final value will vary between $51$ or $52$ depending on the interleaving of thread execution.
+
+\hspace{5pt}
+
+
+\subsubsection*{Mutual Exclusion}
+Is used when multiple threads access shared resources guaranteeing that only a single thread can execute within a critical section to prevent race conditions.
+
+\hspace{5pt}
+
+\subsubsection*{Atomicity}
+Means \textbf{"all or none"}, which is either an operation has not run at all, or it has run to completion.
+For example, in databases, a transaction groups multiple actions into a single atomic action like transfering \$50 from Account A to Account B, where both the debit and credit must succeed together or neither takes effect.
+
 \subsection{Lock Implementation}
-\subsubsection{Lock Object}
-\subsubsection{Synchronized Keyword}
+\noindent To enforce mutual exclusion for critical sections, a \textbf{lock} is used to control entry and exit, ensuring that only one thread can access the shared resource at a time. 
+
+\hspace{5pt}
+
+\noindent When a thread acquires a lock, the lock transitions from a \textbf{Free} state to a \textbf{Set} state, which makes subsequent threads wait until the lock is released. 
+
+\hspace{5pt}
+
+
+\subsubsection*{Lock Object}
+In Java, lock objects are provided by the \texttt{java.util.concurrent.locks} package through the \texttt{Lock} interface and the \texttt{ReentrantLock} class.
+
+\begin{lstlisting}[language=Java, caption={Using \texttt{ReentrantLock} Class}, label={lst:reentrantlock}]
+public class MyClass {
+    private int shared_variable;
+    private ReentrantLock lock; 
+    // ReentrantLock class implements Lock interface
+    public void myFunction() {
+        lock.lock();
+        try {
+            shared_variable++;
+        } finally {
+            lock.unlock();
+        }
+    }
+}
+\end{lstlisting}
+
+\noindent As shown in Listing~\ref{lst:reentrantlock}, the \texttt{Lock} interface is implemented by creating an instance of \texttt{ReentrantLock} within the class to protect the crtical section.
+The thread calls \texttt{lock.lock()} to aquire the lock before modifying the \texttt{shared\_variable}, and releases it in the \texttt{finally} block with \texttt{lock.unlock()} to ensure that the lock is released.
+
+\subsubsection*{Synchronized Keyword}
+In Java, each object has an associated intrinsic lock which is initially un-owned to ensure that no other thread can acquire the same lock. 
+The \texttt{synchronized} keyword forces the current thread to obtain this intrinsic lock before executing a protected method.
+
+\begin{lstlisting}[language=Java, caption={Synchronized statements with independent locks (\texttt{MsLunch})}, label={lst:mslunch}]
+public class MsLunch {
+    private long c1 = 0;
+    private long c2 = 0;
+    private Object lock1 = new Object();
+    private Object lock2 = new Object();
+    public void inc1() {
+        synchronized(lock1) {
+            c1++;
+        }
+    }
+    public void inc2() {
+        synchronized(lock2) {
+            c2++;
+        }
+    }
+}
+\end{lstlisting}
+
+\noindent As shown in Listing~\ref{lst:mslunch}, adding the \texttt{synchronized} keyword to a method locks the entire instance on \texttt{this} , which would cause \texttt{inc1()} and \texttt{inc2()} to block each other. 
+By using separate lock objects (\texttt{lock1} and \texttt{lock2}), each variable is protected independently, allowing both methods to execute concurrently.
+
+\begin{lstlisting}[language=Java, caption={Synchronized method and synchronized statement}, label={lst:synchronized-methods}]
+// Synchronized method
+public synchronized void MyFunction() {
+    // critical section
+}
+// Synchronized statement on "this"
+public void MyFunction() {
+    synchronized(this) {
+        // critical section
+    }
+}
+\end{lstlisting}
+
+\noindent As shown in Listing~\ref{lst:synchronized-methods}, both approaches are functionally equivalent because the \texttt{synchronized} keyword automatically implements lock coordination on the current object (\texttt{this}).
+
+\newpage
+
+\subsection*{Lab 5 - Part II}
+
+\noindent \textbf{Part (1):}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.65\columnwidth]{report1_images/lab5_part2_1.png}
+    \caption{Implementation and execution of \texttt{IncrementTest} using the \texttt{synchronized} method.}
+    \label{fig:lab5_part2_1}
+\end{figure}
+
+\noindent \textbf{Part (2):}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.65\columnwidth]{report1_images/lab5_part2_2.png}
+    \caption{Implementation and execution of \texttt{IncrementTest} using the \texttt{synchronized} statement.}
+    \label{fig:lab5_part2_2}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.65\columnwidth]{report1_images/lab5_part2_3.png}
+    \caption{Synchronizing both the increment updates and the print statement with \texttt{synchronized(this)}.}
+    \label{fig:lab5_part2_3}
+\end{figure}
+
+\noindent As shown in Figure~\ref{fig:lab5_part2_3}, the first printed value of \texttt{classData} was always larger than \texttt{instanceData} because the print statement was unprotected: Thread 2 performed extra increments between the sequential reads of \texttt{instanceData} and \texttt{classData}.
+Synchronizing the print statement blocks Thread 2 during the read, ensuring both variables are captured consistently at $19913576$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.65\columnwidth]{report1_images/lab5_part2_4.png}
+    \caption{Using an explicit lock object (\texttt{oneObject}) with synchronized statements.}
+    \label{fig:lab5_part2_4}
+\end{figure}
+
+\noindent As shown in Figure~\ref{fig:lab5_part2_4}, using \texttt{oneObject} creates no difference because both threads share the same instance and lock.
+
+\noindent \textbf{Part (3):}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.65\columnwidth]{report1_images/lab5_part2_5.png}
+    \caption{Implementation and execution of \texttt{IncrementTest} using the \texttt{ReentrantLock} class.}
+    \label{fig:lab5_part2_5}
+\end{figure}
+
+
+
+
+
+
 
 % ==============================================================================
 % REFERENCES
@@ -909,6 +1064,9 @@ Swinburne University of Technology, ``Lecture 4 (a) - Thread,'' \emph{COS40003 C
 
 \bibitem{oracle_concurrency}
 Oracle, ``The Java Tutorials: Concurrency,'' [Online]. Available: \url{https://docs.oracle.com/javase/tutorial/essential/concurrency/}
+
+\bibitem{cos40003_lecture5}
+Swinburne University of Technology, ``Lecture 5 - Lock I,'' \emph{COS40003 Concurrent Programming}, 2026.
 
 \end{thebibliography}
 
